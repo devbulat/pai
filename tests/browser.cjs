@@ -325,7 +325,33 @@ const server = http.createServer(async (req,res) => {
     });
     const phone=await iphone.newPage();
     await phone.goto(url);
-    await phone.locator('#add').tap();
+    const updateButton=phone.locator('#add');
+    const initialButton=await updateButton.boundingBox();
+    const fullPhoneHeight=await phone.evaluate(()=>window.innerHeight);
+    const setPhoneViewport=(height,offsetTop)=>phone.evaluate(({height,offsetTop})=>{
+      Object.defineProperty(window,'innerHeight',{configurable:true,value:height});
+      Object.defineProperties(window.visualViewport,{
+        height:{configurable:true,value:height},
+        offsetTop:{configurable:true,value:offsetTop}
+      });
+      window.visualViewport.dispatchEvent(new Event('resize'));
+    },{height,offsetTop});
+
+    await updateButton.tap();
+    await setPhoneViewport(320,28);
+    assert(await phone.evaluate(()=>document.documentElement.classList.contains('keyboard-open')));
+    assert.equal(await phone.locator('#depositSheet .sheet').evaluate(el=>el.getBoundingClientRect().y),28);
+    assert.equal(await phone.locator('body').evaluate(el=>getComputedStyle(el).position),'static');
+    await phone.locator('[data-close="depositSheet"]').tap();
+    await setPhoneViewport(fullPhoneHeight-40,28);
+    assert(await phone.evaluate(()=>!document.documentElement.classList.contains('keyboard-open')));
+    assert.equal(await phone.locator('html').evaluate(el=>getComputedStyle(el).getPropertyValue('--visual-top').trim()),'0px');
+    assert(await phone.locator('main').evaluate(el=>getComputedStyle(el).backgroundColor===getComputedStyle(document.documentElement).backgroundColor));
+    assert.deepEqual(await updateButton.boundingBox(),initialButton);
+    await setPhoneViewport(fullPhoneHeight,0);
+    console.log('PASS installed iOS layout keeps the full-height background after closing Update');
+
+    await updateButton.tap();
     const input=phone.locator('#depositNumber');
     const zoomDisabled=el=>{
       const style=getComputedStyle(el);

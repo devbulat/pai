@@ -118,10 +118,23 @@
 
     const viewport = window.visualViewport;
     const root = document.documentElement;
+    const iosStandalone = root.classList.contains('ios-standalone');
+    let resetFrame = 0;
+
     function fitViewport() {
-      const keyboardOpen = viewport?.scale === 1 && window.innerHeight - viewport.height > 120;
+      const layoutHeight = iosStandalone ? Math.max(window.innerHeight, root.offsetHeight) : window.innerHeight;
+      const keyboardOpen = viewport?.scale === 1 && layoutHeight - viewport.height > 120;
       const zoomed = viewport && viewport.scale !== 1;
       const top = keyboardOpen || zoomed ? Math.max(0, viewport?.offsetTop ?? 0) : 0;
+
+      // WebKit can keep the keyboard's scroll offset after the viewport grows back.
+      if (iosStandalone && root.classList.contains('keyboard-open') && !keyboardOpen && !zoomed) {
+        cancelAnimationFrame(resetFrame);
+        resetFrame = requestAnimationFrame(() => {
+          if (!root.classList.contains('keyboard-open') && viewport?.scale === 1) root.scrollTop = 0;
+        });
+      }
+
       root.style.setProperty('--visual-height', (viewport?.height ?? window.innerHeight) + 'px');
       root.style.setProperty('--visual-top', top + 'px');
       root.classList.toggle('keyboard-open', keyboardOpen);
@@ -132,6 +145,7 @@
     viewport?.addEventListener('scroll', fitViewport);
     window.addEventListener('resize', fitViewport);
     return () => {
+      cancelAnimationFrame(resetFrame);
       viewport?.removeEventListener('resize', fitViewport);
       viewport?.removeEventListener('scroll', fitViewport);
       window.removeEventListener('resize', fitViewport);
@@ -206,6 +220,9 @@
 
   @media (max-height: 680px) { footer { padding-top: 8px; } }
   :global(.keyboard-open) .app[inert] { visibility: hidden; }
-  @media (max-width: 599px) { .app[inert] { visibility: hidden; } }
+  @media (max-width: 599px) {
+    .app[inert] { visibility: hidden; }
+    :global(.ios-standalone) .app { box-shadow: none; }
+  }
   @media (display-mode: standalone) { .app { padding-top: calc(env(safe-area-inset-top, 0px) + 8px); } }
 </style>

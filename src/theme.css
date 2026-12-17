@@ -101,6 +101,16 @@ html.modal-open.keyboard-open, html.modal-open.keyboard-open body {
 
 @media (max-width: 599px) {
   html.modal-open, html.modal-open body { background: var(--paper); }
+
+  /* Keep the installed iOS page full-height while the keyboard resizes the visual viewport. */
+  html.ios-standalone, html.ios-standalone body {
+    height: 100vh;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--paper);
+  }
+
+  html.ios-standalone.modal-open body { position: static; }
 }
 
 h1, h2, h3, p { margin: 0; }

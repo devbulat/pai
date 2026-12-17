@@ -13,6 +13,7 @@
     <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png">
     <title>Pai — Portfolio</title>
     <script>
+      if (navigator.standalone) document.documentElement.classList.add('ios-standalone');
       try {
         if (localStorage.getItem('pai-theme') === 'light') {
           document.documentElement.dataset.theme = 'light';
