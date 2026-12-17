@@ -295,6 +295,10 @@ const server = http.createServer(async (req,res) => {
     await page.locator('#editName').fill('A long asset name with spaces and symbols 123');
     await page.evaluate(()=>{Object.defineProperties(window.visualViewport,{height:{configurable:true,value:320},offsetTop:{configurable:true,value:28}});window.visualViewport.dispatchEvent(new Event('resize'));});
     await fullHeight('nameSheet',320,28);
+    assert(await page.locator('#editName').evaluate(el=>{
+      const {outlineStyle,outlineWidth,outlineOffset}=getComputedStyle(el);
+      return outlineStyle==='solid'&&parseFloat(outlineWidth)>0&&parseFloat(outlineWidth)+parseFloat(outlineOffset)<=0;
+    }));
     const backdrop=await page.locator('#nameSheet').boundingBox();
     assert.equal(backdrop.y,0);
     assert.equal(backdrop.height,844);
