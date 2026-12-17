@@ -85,9 +85,22 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-body.modal-open {
+html.modal-open, html.modal-open body {
   overflow: hidden;
   overscroll-behavior: none;
+}
+
+html.modal-open body {
+  position: fixed;
+  inset: 0;
+}
+
+html.modal-open.keyboard-open, html.modal-open.keyboard-open body {
+  background: var(--paper);
+}
+
+@media (max-width: 599px) {
+  html.modal-open, html.modal-open body { background: var(--paper); }
 }
 
 h1, h2, h3, p { margin: 0; }
@@ -95,7 +108,7 @@ h1, h2 { font-family: var(--heading-font); }
 h1 { font-size: 20px; letter-spacing: -.55px; }
 
 button, input { font: inherit; color: inherit; }
-button { border: 0; background: none; cursor: pointer; }
+button { border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:disabled { opacity: .45; cursor: not-allowed; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 

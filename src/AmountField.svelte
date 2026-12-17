@@ -1,5 +1,6 @@
 <script lang="ts">
   import { decimal } from './numbers';
+  import { useNumberPad } from './NumberPad.svelte';
 
   let { id, label, value = $bindable(), max, prefix = '', suffix = '', prefixId, suffixId, extraSpacing = false, onChange }: {
     id: string;
@@ -15,6 +16,8 @@
   } = $props();
 
   let input: HTMLInputElement;
+  // Start with a new amount unless the user taps the field to place the caret.
+  let replaceOnKey = false;
   const formatted = $derived(format(value));
 
   function format(raw: string) {
@@ -27,9 +30,25 @@
   export function focus() {
     input.focus({ preventScroll: true });
     input.setSelectionRange(input.value.length, input.value.length);
+    replaceOnKey = useNumberPad;
+  }
+
+  export function pressKey(key: string) {
+    let start = replaceOnKey ? 0 : input.selectionStart ?? input.value.length;
+    const end = replaceOnKey ? input.value.length : input.selectionEnd ?? start;
+    const deleting = key === 'Backspace';
+
+    if (deleting && start === end && start > 0) {
+      start -= input.value[start - 1] === ',' && start > 1 ? 2 : 1;
+    }
+    if (key === '.' && (input.value.slice(0, start) + input.value.slice(end)).includes('.')) return;
+
+    input.setRangeText(deleting ? '' : key, start, end, 'end');
+    readInput();
   }
 
   function readInput() {
+    replaceOnKey = false;
     const original = input.value;
     const position = input.selectionStart ?? original.length;
     const digitsBefore = original.slice(0, position).replace(/[^0-9.]/g, '').length;
@@ -67,17 +86,19 @@
         text = text.slice(0, separator).replace(/[.,]/g, '') + '.' + text.slice(separator + 1).replace(/[.,]/g, '');
       }
     }
-    input.setRangeText(text, input.selectionStart ?? 0, input.selectionEnd ?? 0, 'end');
+    const start = replaceOnKey ? 0 : input.selectionStart ?? 0;
+    const end = replaceOnKey ? input.value.length : input.selectionEnd ?? start;
+    input.setRangeText(text, start, end, 'end');
     readInput();
   }
 
   function beforeInput(event: InputEvent) {
     const start = input.selectionStart ?? 0;
     const end = input.selectionEnd ?? start;
-    if (event.inputType === 'insertText' && event.data === ',') {
+    const text = event.inputType === 'insertText' ? event.data : null;
+    if (text === ',' || (replaceOnKey && text && /^[0-9.]$/.test(text))) {
       event.preventDefault();
-      input.setRangeText('.', start, end, 'end');
-      readInput();
+      pressKey(text === ',' ? '.' : text);
     } else if (event.inputType === 'deleteContentBackward' && start === end && input.value[start - 1] === ',') {
       input.setSelectionRange(start - 1, start - 1);
     }
@@ -88,10 +109,13 @@
   <span class="currency-symbol" id={prefixId} aria-hidden="true">{prefix}</span>
   <span class="amount-input-wrap">
     <span class="amount-mirror" aria-hidden="true">{formatted || '0'}</span>
-    <input class="amount-input" {id} bind:this={input} type="text" inputmode="decimal" enterkeyhint="done"
-      autocomplete="off" autocorrect="off" spellcheck="false" aria-label={label} placeholder="0" data-dialog-focus
+    <input class="amount-input" {id} bind:this={input} type="text" inputmode={useNumberPad ? 'none' : 'decimal'}
+      enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+      aria-label={label} placeholder="0" data-dialog-focus
       value={formatted} oninput={readInput} onbeforeinput={beforeInput} onpaste={paste}
-      onblur={() => { value = decimal(value).toFixed(2); }}>
+      onfocus={() => { replaceOnKey = useNumberPad; }} onclick={() => { replaceOnKey = false; }}
+      onkeydown={event => { if (event.key.startsWith('Arrow')) replaceOnKey = false; }}
+      onblur={() => { if (!useNumberPad) value = decimal(value).toFixed(2); }}>
   </span>
   <span class="currency-symbol" id={suffixId} aria-hidden="true">{suffix}</span>
 </label>
@@ -99,6 +123,7 @@
 <style>
   .number-display {
     display: flex;
+    flex: none;
     align-items: baseline;
     justify-content: center;
     gap: 1px;

@@ -295,8 +295,56 @@ const server = http.createServer(async (req,res) => {
     await page.locator('#editName').fill('A long asset name with spaces and symbols 123');
     await page.evaluate(()=>{Object.defineProperties(window.visualViewport,{height:{configurable:true,value:320},offsetTop:{configurable:true,value:28}});window.visualViewport.dispatchEvent(new Event('resize'));});
     await fullHeight('nameSheet',320,28);
+    const backdrop=await page.locator('#nameSheet').boundingBox();
+    assert.equal(backdrop.y,0);
+    assert.equal(backdrop.height,844);
+    assert(await page.locator('#nameSheet').evaluate(el=>getComputedStyle(el).backgroundColor===getComputedStyle(el.firstElementChild).backgroundColor));
+    assert(await page.locator('main').isHidden());
+    await page.mouse.move(10,400);await page.mouse.wheel(0,500);
+    assert.equal(await page.evaluate(()=>window.scrollY),0);
+    await page.evaluate(()=>{
+      Object.defineProperty(window.visualViewport,'height',{value:window.innerHeight});
+      window.visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await fullHeight('nameSheet');
     assert.deepEqual(errors,[]);
     console.log('PASS full-height setup/name screens, long lists, blank-name validation, keyboard viewport; no page errors');
     console.log('PASS rounded chart segments, zero/single/20 assets, reduced motion and trash controls');
+
+    const iphone=await browser.newContext({
+      viewport:{width:320,height:568}, isMobile:true, hasTouch:true, reducedMotion:'reduce',
+      userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
+    });
+    await iphone.addInitScript(()=>{
+      Object.defineProperty(navigator,'standalone',{value:true});
+      localStorage.setItem('pai-v1',JSON.stringify({assets:[{name:'ETF',target:100,value:100}],deposit:1000,currency:'EUR'}));
+    });
+    const phone=await iphone.newPage();
+    await phone.goto(url);
+    await phone.locator('#add').tap();
+    const input=phone.locator('#depositNumber');
+    const pad=phone.getByRole('group',{name:'Number pad'});
+    assert.equal(await input.getAttribute('inputmode'),'none');
+    assert(await input.evaluate(el=>el.selectionStart===el.value.length&&el.selectionEnd===el.value.length));
+    for(const key of ['2','5','Decimal separator','9','Delete digit','7']){
+      await pad.getByRole('button',{name:key,exact:true}).tap();
+    }
+    assert.equal(await input.inputValue(),'25.7');
+    assert(await input.evaluate(el=>document.activeElement===el));
+    const keypad=await pad.boundingBox();
+    assert(keypad.y+keypad.height<=568);
+    await phone.locator('#depositNext').tap();
+    assert.equal(await phone.locator('.buy-value').innerText(),'+€25.70');
+    assert(await pad.isHidden());
+    await phone.locator('[data-close="depositSheet"]').tap();
+    await phone.locator('[data-value-index="0"]').tap();
+    await pad.getByRole('button',{name:'4',exact:true}).tap();
+    await phone.locator('#saveNumber').tap();
+    assert.equal(await phone.locator('#total').innerText(),'€4.00');
+    await phone.locator('#assets [data-name-index="0"]').tap();
+    assert(await pad.isHidden());
+    assert.equal(await phone.locator('#editName').getAttribute('inputmode'),null);
+    await iphone.close();
+    console.log('PASS installed iOS number pad, decimal input and backspace, review and asset editing');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());

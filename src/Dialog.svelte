@@ -100,11 +100,10 @@
 <style>
   .overlay {
     position: fixed;
-    inset: var(--visual-top, 0px) 0 auto;
+    inset: 0;
     z-index: 3;
-    height: var(--visual-height, 100dvh);
     display: grid;
-    place-items: stretch center;
+    place-items: start center;
     overflow: hidden;
     background: var(--overlay);
     backdrop-filter: blur(5px);
@@ -116,10 +115,11 @@
     display: flex;
     flex-direction: column;
     width: min(100%, 480px);
-    height: 100%;
+    height: var(--visual-height, 100dvh);
+    margin-top: var(--visual-top, 0px);
     min-height: 0;
     overflow: hidden;
-    padding: max(16px, env(safe-area-inset-top)) 20px max(16px, env(safe-area-inset-bottom));
+    padding: calc(env(safe-area-inset-top, 0px) + 16px) 20px max(16px, env(safe-area-inset-bottom));
     border-inline: 1px solid var(--line);
     background: var(--paper);
     box-shadow: 0 18px 55px var(--shadow);
@@ -151,11 +151,14 @@
   @keyframes sheet-in { from { opacity: 0; transform: translateY(16px) scale(.97); } }
   @keyframes sheet-out { to { opacity: 0; transform: translateY(13px) scale(.98); } }
 
+  :global(.keyboard-open) .overlay { background: var(--paper); backdrop-filter: none; animation: none; }
+  :global(.keyboard-open) .sheet { padding-bottom: 12px; }
+
   @media (max-width: 599px) {
+    .overlay:not([hidden]) { background: var(--paper); backdrop-filter: none; animation: none; }
     .sheet { border: 0; }
     .overlay:not([hidden]) .sheet { animation-name: mobile-sheet-in; }
     .overlay.closing .sheet { animation-name: mobile-sheet-out; }
-    :global(.keyboard-open) .sheet { padding-bottom: 12px; }
   }
 
   @keyframes mobile-sheet-in { from { transform: translateY(100%); } }

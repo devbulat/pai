@@ -109,7 +109,7 @@
   }
 
   $effect(() => {
-    document.body.classList.toggle('modal-open', modalOpen);
+    document.documentElement.classList.toggle('modal-open', modalOpen);
   });
 
   onMount(() => {
@@ -119,9 +119,12 @@
     const viewport = window.visualViewport;
     const root = document.documentElement;
     function fitViewport() {
+      const keyboardOpen = viewport?.scale === 1 && window.innerHeight - viewport.height > 120;
+      const zoomed = viewport && viewport.scale !== 1;
+      const top = keyboardOpen || zoomed ? Math.max(0, viewport?.offsetTop ?? 0) : 0;
       root.style.setProperty('--visual-height', (viewport?.height ?? window.innerHeight) + 'px');
-      root.style.setProperty('--visual-top', (viewport?.offsetTop ?? 0) + 'px');
-      root.classList.toggle('keyboard-open', !!viewport && viewport.scale === 1 && window.innerHeight - viewport.height > 120);
+      root.style.setProperty('--visual-top', top + 'px');
+      root.classList.toggle('keyboard-open', keyboardOpen);
     }
 
     fitViewport();
@@ -132,7 +135,7 @@
       viewport?.removeEventListener('resize', fitViewport);
       viewport?.removeEventListener('scroll', fitViewport);
       window.removeEventListener('resize', fitViewport);
-      document.body.classList.remove('modal-open');
+      root.classList.remove('modal-open', 'keyboard-open');
     };
   });
 </script>
@@ -202,5 +205,7 @@
   }
 
   @media (max-height: 680px) { footer { padding-top: 8px; } }
-  @media (display-mode: standalone) { .app { padding-top: env(safe-area-inset-top); } }
+  :global(.keyboard-open) .app[inert] { visibility: hidden; }
+  @media (max-width: 599px) { .app[inert] { visibility: hidden; } }
+  @media (display-mode: standalone) { .app { padding-top: calc(env(safe-area-inset-top, 0px) + 8px); } }
 </style>

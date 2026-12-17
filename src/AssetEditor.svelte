@@ -7,6 +7,7 @@
 <script lang="ts">
   import Dialog, { type DialogState } from './Dialog.svelte';
   import AmountField from './AmountField.svelte';
+  import NumberPad, { useNumberPad } from './NumberPad.svelte';
   import { decimal, MAX_AMOUNT } from './numbers';
 
   let { edit, nameDialog, numberDialog, symbol }: {
@@ -17,6 +18,7 @@
   } = $props();
 
   let name = $derived(edit?.name ?? '');
+  let field = $state<ReturnType<typeof AmountField>>();
   let amount = $derived(edit && edit.kind !== 'name' ? edit.value.toFixed(2) : '');
   const isTarget = $derived(edit?.kind === 'target');
   const numberTitle = $derived(isTarget ? 'Target weight' : 'Asset value');
@@ -43,8 +45,13 @@
     <div class="number-context" id="numberContext">{edit?.name}</div>
     <AmountField id="editNumber" label={numberTitle} max={isTarget ? 100 : MAX_AMOUNT}
       prefix={isTarget ? '' : symbol} suffix={isTarget ? '%' : ''} prefixId="numberPrefix" suffixId="numberSuffix"
-      bind:value={amount} extraSpacing />
-    <div class="actions"><button class="primary" id="saveNumber" type="submit">Save</button></div>
+      bind:this={field} bind:value={amount} extraSpacing />
+    <div class="actions">
+      <button class="primary" id="saveNumber" type="submit">Save</button>
+      {#if useNumberPad}
+        <NumberPad onKey={key => field?.pressKey(key)} />
+      {/if}
+    </div>
   </form>
 </Dialog>
 
@@ -60,7 +67,7 @@
 </Dialog>
 
 <style>
-  form { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+  form { display: flex; flex: 1; min-height: 0; flex-direction: column; overflow: auto; overscroll-behavior: contain; }
   .actions { flex: none; margin-top: auto; padding-top: 12px; }
   #saveNumber { height: 48px; }
   .number-context { margin-top: 8px; color: var(--muted); font-size: 14px; text-align: center; overflow-wrap: anywhere; }
