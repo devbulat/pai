@@ -323,28 +323,28 @@ const server = http.createServer(async (req,res) => {
     await phone.goto(url);
     await phone.locator('#add').tap();
     const input=phone.locator('#depositNumber');
-    const pad=phone.getByRole('group',{name:'Number pad'});
-    assert.equal(await input.getAttribute('inputmode'),'none');
-    assert(await input.evaluate(el=>el.selectionStart===el.value.length&&el.selectionEnd===el.value.length));
-    for(const key of ['2','5','Decimal separator','9','Delete digit','7']){
-      await pad.getByRole('button',{name:key,exact:true}).tap();
-    }
-    assert.equal(await input.inputValue(),'25.7');
+    const zoomDisabled=el=>{
+      const style=getComputedStyle(el);
+      return style.touchAction==='none'&&parseFloat(style.fontSize)>=16;
+    };
+    assert.equal(await input.getAttribute('inputmode'),'decimal');
+    assert(await input.evaluate(el=>getComputedStyle(el.closest('label')).touchAction==='none'));
+    await input.fill('123456789.98');
+    assert(await input.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16));
+    await input.fill('25.7');
     assert(await input.evaluate(el=>document.activeElement===el));
-    const keypad=await pad.boundingBox();
-    assert(keypad.y+keypad.height<=568);
     await phone.locator('#depositNext').tap();
     assert.equal(await phone.locator('.buy-value').innerText(),'+€25.70');
-    assert(await pad.isHidden());
     await phone.locator('[data-close="depositSheet"]').tap();
     await phone.locator('[data-value-index="0"]').tap();
-    await pad.getByRole('button',{name:'4',exact:true}).tap();
+    assert.equal(await phone.locator('#editNumber').getAttribute('inputmode'),'decimal');
+    await phone.locator('#editNumber').fill('4');
     await phone.locator('#saveNumber').tap();
     assert.equal(await phone.locator('#total').innerText(),'€4.00');
     await phone.locator('#assets [data-name-index="0"]').tap();
-    assert(await pad.isHidden());
     assert.equal(await phone.locator('#editName').getAttribute('inputmode'),null);
+    assert(await phone.locator('#editName').evaluate(zoomDisabled));
     await iphone.close();
-    console.log('PASS installed iOS number pad, decimal input and backspace, review and asset editing');
+    console.log('PASS system input modes and zoom-safe field styles in the iOS PWA layout');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());

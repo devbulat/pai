@@ -28,7 +28,6 @@ Open the Vite URL ending in `/pai/`. To try the production PWA locally, run `npm
 
 - Values use integer cents and target weights use hundredths of a percent. The allocation uses exact BigInt arithmetic and buys always sum to the deposit.
 - Numeric inputs accept at most two decimals, including pasted amounts such as `1,234.56` and `1 234,56`. Values already in storage are rounded on load.
-- Installed iOS and iPadOS apps use Pai’s number pad for amounts and target weights. Asset names use the system keyboard.
 - Select Update on the home screen, enter an amount and select Continue to see which assets to buy through your broker. Assets with zero suggested purchases are omitted. Go Back to adjust the amount or select Update portfolio to record the purchases in Pai. Closing either step keeps existing asset values and remembers the entered deposit. A zero deposit cannot advance, and purchases that exceed the per-asset value limit cannot be recorded.
 - Editing the portfolio uses a draft. A nonempty portfolio needs targets totaling 100%, and can have up to 20 assets. Removing every asset returns to the welcome screen.
 - Switching EUR and USD changes labels and presets while keeping numerical values. Existing portfolios without a currency default to EUR.

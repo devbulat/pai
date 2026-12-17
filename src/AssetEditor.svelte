@@ -7,7 +7,6 @@
 <script lang="ts">
   import Dialog, { type DialogState } from './Dialog.svelte';
   import AmountField from './AmountField.svelte';
-  import NumberPad, { useNumberPad } from './NumberPad.svelte';
   import { decimal, MAX_AMOUNT } from './numbers';
 
   let { edit, nameDialog, numberDialog, symbol }: {
@@ -18,7 +17,6 @@
   } = $props();
 
   let name = $derived(edit?.name ?? '');
-  let field = $state<ReturnType<typeof AmountField>>();
   let amount = $derived(edit && edit.kind !== 'name' ? edit.value.toFixed(2) : '');
   const isTarget = $derived(edit?.kind === 'target');
   const numberTitle = $derived(isTarget ? 'Target weight' : 'Asset value');
@@ -45,12 +43,9 @@
     <div class="number-context" id="numberContext">{edit?.name}</div>
     <AmountField id="editNumber" label={numberTitle} max={isTarget ? 100 : MAX_AMOUNT}
       prefix={isTarget ? '' : symbol} suffix={isTarget ? '%' : ''} prefixId="numberPrefix" suffixId="numberSuffix"
-      bind:this={field} bind:value={amount} extraSpacing />
+      bind:value={amount} extraSpacing />
     <div class="actions">
       <button class="primary" id="saveNumber" type="submit">Save</button>
-      {#if useNumberPad}
-        <NumberPad onKey={key => field?.pressKey(key)} />
-      {/if}
     </div>
   </form>
 </Dialog>
@@ -82,6 +77,7 @@
     border-radius: 12px;
     background: var(--field);
     font: 700 28px/1.4 var(--heading-font);
+    touch-action: none;
   }
 
   .name-input::placeholder { color: var(--muted); }

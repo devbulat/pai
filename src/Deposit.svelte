@@ -2,7 +2,6 @@
   import { flushSync } from 'svelte';
   import AmountField from './AmountField.svelte';
   import Dialog, { type DialogState } from './Dialog.svelte';
-  import NumberPad, { useNumberPad } from './NumberPad.svelte';
   import { allocateCents, decimal, MAX_AMOUNT, sumMinor, toMinor } from './numbers';
   import { assetColor, formatAmount, formatInteger, percent, type Asset } from './portfolio';
 
@@ -70,9 +69,6 @@
       </div>
       <div class="actions">
         <button class="primary" id="depositNext" type="submit" disabled={!amount}>Continue</button>
-        {#if useNumberPad}
-          <NumberPad onKey={key => field?.pressKey(key)} />
-        {/if}
       </div>
     </form>
   {:else}
