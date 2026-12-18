@@ -5,7 +5,8 @@
   import { sumMinor } from './numbers';
   import { MAX_ASSETS, percent, TARGET_TOTAL, type Asset } from './portfolio';
 
-  let { dialog, onEdit, onSave }: {
+  let { custom, dialog, onEdit, onSave }: {
+    custom: boolean;
     dialog: DialogState;
     onEdit: (edit: AssetEdit, trigger: HTMLElement) => void;
     onSave: (assets: Asset[]) => void;
@@ -13,7 +14,7 @@
 
   let draft = $state<Asset[]>([]);
   let goals: HTMLDivElement;
-  let addButton: HTMLButtonElement;
+  let addButton = $state<HTMLButtonElement>()!;
   const total = $derived(sumMinor(draft.map(asset => asset.target)));
   const validTargets = $derived(draft.length === 0 || total === TARGET_TOTAL);
   const canSave = $derived(validTargets && draft.every(asset => asset.name.trim()));
@@ -57,31 +58,33 @@
   }
 </script>
 
-<Dialog id="setup" titleId="setupTitle" title="Edit assets and targets" {dialog}>
-  <p class="helper intro">Set assets and target weights.</p>
+<Dialog id="setup" titleId="setupTitle" title={custom ? 'Edit targets' : 'Edit assets and targets'} {dialog}>
+  <p class="helper intro">{custom ? 'Set target weights for imported assets.' : 'Set assets and target weights.'}</p>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keep the scroll region keyboard-accessible.) -->
   <div class="setup-body scroll-area" tabindex="0" role="region" aria-label="Portfolio settings">
     <div class="setup-labels"><span>Asset</span><span>Target</span><span></span></div>
     <div id="goals" bind:this={goals}>
       {#each draft as asset, index}
         <div class="goal-row">
+          {#if custom}<span class="goal-name">{asset.name}</span>{:else}
           <button class="goal-name" class:is-empty={!asset.name} data-name-index={index}
             aria-label={'Edit asset name ' + (index + 1)} onclick={event => editName(index, event.currentTarget)}>
             {asset.name || 'Name this asset'}
           </button>
+          {/if}
           <button class="goal-button" data-goal-index={index} aria-label={`Edit target weight ${index + 1}: ${percent(asset.target)}`}
             onclick={event => editTarget(index, event.currentTarget)}>{percent(asset.target)}</button>
-          <button class="remove" data-remove={index} aria-label={'Remove asset ' + (index + 1)} onclick={() => remove(index)}>
+          {#if !custom}<button class="remove" data-remove={index} aria-label={'Remove asset ' + (index + 1)} onclick={() => remove(index)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
               <path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6m4-6v6" />
             </svg>
-          </button>
+          </button>{/if}
         </div>
       {/each}
     </div>
-    <button class="text-btn" id="newAsset" bind:this={addButton} disabled={atLimit} onclick={addAsset}>+ Add asset</button>
-    <p class="helper asset-limit" id="assetLimit" role="status" hidden={!atLimit}>Maximum {MAX_ASSETS} assets. Remove one to add another.</p>
+    {#if !custom}<button class="text-btn" id="newAsset" bind:this={addButton} disabled={atLimit} onclick={addAsset}>+ Add asset</button>
+    <p class="helper asset-limit" id="assetLimit" role="status" hidden={!atLimit}>Maximum {MAX_ASSETS} assets. Remove one to add another.</p>{/if}
   </div>
   <div class="actions">
     <div class="goal-total"><span>Total weight</span><strong class:bad={!validTargets} id="goalTotal">{percent(total / 100)}</strong></div>

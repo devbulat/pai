@@ -70,7 +70,7 @@
       event.preventDefault();
       dialog.onClose();
     } else if (event.key === 'Tab') {
-      const items = [...sheet.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), [tabindex="0"]')];
+      const items = [...sheet.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]')];
       const target = event.shiftKey ? items.at(-1) : items[0];
       const boundary = event.shiftKey ? items[0] : items.at(-1);
       if (document.activeElement === boundary || !items.includes(document.activeElement as HTMLElement)) {
@@ -109,6 +109,7 @@
     backdrop-filter: blur(5px);
   }
 
+  .overlay[inert]:not(.closing) { visibility: hidden; }
   .editor { z-index: 4; }
 
   .sheet {

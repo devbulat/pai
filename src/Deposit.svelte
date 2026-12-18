@@ -3,9 +3,12 @@
   import AmountField from './AmountField.svelte';
   import Dialog, { type DialogState } from './Dialog.svelte';
   import { allocateCents, decimal, MAX_AMOUNT, sumMinor, toMinor } from './numbers';
-  import { assetColor, formatAmount, formatInteger, percent, type Asset } from './portfolio';
+  import { assetColor, formatUnits, formatAmount, formatInteger, percent, type Asset } from './portfolio';
 
-  let { assets, symbol, dialog, onRemember, onApply }: {
+  let { custom, cash, stale, assets, symbol, dialog, onRemember, onApply }: {
+    custom: boolean;
+    stale: boolean;
+    cash?: number;
     assets: Asset[];
     symbol: string;
     dialog: DialogState;
@@ -60,6 +63,8 @@
     <form class="step" onsubmit={review}>
       <AmountField id="depositNumber" label="Deposit amount" max={MAX_AMOUNT} prefix={symbol} prefixId="depositPrefix"
         bind:this={field} bind:value={raw} onChange={onRemember} />
+      {#if custom && cash !== undefined}<p class="review-copy">Available to invest · {symbol}{formatAmount(cash)}</p>{/if}
+      {#if stale}<p class="review-copy" role="status">Using saved positions. Check values before buying.</p>{/if}
       <div class="quick" id="quick">
         {#each presets as preset}
           <button type="button" data-value={preset} class:active={amount === preset} onclick={() => selectPreset(preset)}>
@@ -93,14 +98,16 @@
                 <span class="dot" style:background={assetColor(index)}></span>
                 <div>{asset.name}<small>After: {percent(weights[index])} / target {percent(asset.target)}</small></div>
               </div>
-              <span class="buy-value">+{symbol}{formatAmount(purchases[index] / 100)}</span>
+              <span class="buy-value">+{symbol}{formatAmount(purchases[index] / 100)}
+                {#if asset.price}<small>≈ {formatUnits(purchases[index] / 100 / asset.price)} units</small>{/if}
+              </span>
             </div>
           {/if}
         {/each}
       </div>
       <div class="actions review-actions">
         <button class="primary" id="done" type="button" disabled={!canApply || !dialog.active} onclick={confirm}>
-          Update portfolio
+          {custom ? 'Done' : 'Update portfolio'}
         </button>
         <button class="back" type="button" onclick={back}>Back</button>
       </div>
@@ -173,6 +180,7 @@
   .buy-name div { min-width: 0; overflow-wrap: anywhere; }
   .buy-name small { display: block; margin-top: 1px; color: var(--muted); font-size: 11px; font-weight: 400; }
   .dot { flex: none; width: 10px; height: 10px; margin-top: 4px; border-radius: 50%; }
+  .buy-value small { display: block; font-size: 12px; color: var(--muted); text-align: right; font-weight: 400; white-space: normal; overflow-wrap: anywhere; }
   .buy-value { color: var(--accent-text); font-size: 16px; font-weight: 700; white-space: nowrap; }
   .actions { flex: none; margin-top: auto; padding-top: 12px; }
   .review-actions { display: grid; gap: 8px; }

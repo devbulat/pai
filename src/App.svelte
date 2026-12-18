@@ -13,9 +13,26 @@
   import { currencySymbols, TARGET_TOTAL, type Asset, type Currency, type Theme } from './portfolio';
   import { applyTheme, loadPortfolio, savePortfolio } from './storage';
 
-  type Screen = 'settingsSheet' | 'setup' | 'depositSheet' | 'nameSheet' | 'numberSheet';
+  import DataSource from './DataSource.svelte';
+  import { fetchPortfolio, loadSource, loadToken, positions, refresh, storeSource, type Source } from './custom';
 
-  let portfolio = $state(loadPortfolio());
+  type Screen = 'sourceSheet' | 'settingsSheet' | 'setup' | 'depositSheet' | 'nameSheet' | 'numberSheet';
+
+  let manual = $state(loadPortfolio());
+  const initial = loadSource();
+  const savedToken = loadToken(initial?.endpoint);
+  let source = $state(initial);
+  let token = $state(savedToken);
+  let remembered = $state(!!savedToken);
+  let syncing = $state(false);
+  let issue = $state('');
+  let sourceDialog: ReturnType<typeof DataSource>;
+  const custom = $derived(source?.enabled ? source : undefined);
+  const portfolio = $derived(custom ? {
+    currency: custom.snapshot.currency,
+    deposit: custom.snapshot.cash ?? 0,
+    assets: positions(custom)
+  } : manual);
   let theme = $state<Theme>(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
   let storageError = $state('');
   let screens = $state<{ id: Screen; trigger: HTMLElement }[]>([]);
@@ -30,7 +47,80 @@
   const symbol = $derived(currencySymbols[portfolio.currency]);
 
   function save() {
-    storageError = savePortfolio(portfolio);
+    storageError = custom ? storeSource(custom) : savePortfolio(manual);
+  }
+
+  function configure(next?: Source, nextToken?: string, remember = false) {
+    const reactivating = !custom && next?.enabled;
+    source = next;
+    if (!next || nextToken !== undefined) {
+      token = nextToken ?? '';
+      remembered = !!token && remember;
+    }
+    const persistToken = nextToken === undefined ? undefined : remembered ? token : '';
+    storageError = storeSource(next, persistToken);
+    issue = '';
+    if (reactivating && next.auto && Date.now() - next.synced > 300000) queueMicrotask(() => {
+      if (active === 'settingsSheet') close('settingsSheet');
+      void sync();
+    });
+  }
+
+  function settings(trigger: HTMLElement) {
+    sourceDialog.start();
+    open('sourceSheet', trigger);
+  }
+
+  async function sync() {
+    if (!custom || syncing || modalOpen || !token || !navigator.onLine) return;
+    const current = custom;
+    syncing = true;
+    try {
+      const snapshot = await fetchPortfolio(current.endpoint, token);
+      if (current !== custom || modalOpen) return;
+      const next = refresh(current, snapshot);
+      if (!next) {
+        issue = 'Positions changed. Test connection to review.';
+        return;
+      }
+      source = next;
+      save();
+      issue = '';
+    } catch (e) {
+      if (current === custom) issue = (e as Error).message;
+    } finally { syncing = false; }
+  }
+
+  let online = $state(navigator.onLine);
+  let now = $state(Date.now());
+  const warning = $derived(!online ? 'Offline' : !token ? 'Enter adapter token' : issue);
+  const stale = $derived(!!custom && (!!warning || now - Date.parse(custom.snapshot.updatedAt) > 300000));
+  onMount(() => {
+    function resume() {
+      now = Date.now();
+      if (!document.hidden && custom?.auto && now - custom.synced > 300000) void sync();
+    }
+    function connectivity() {
+      online = navigator.onLine;
+      if (online && custom?.auto) void sync();
+    }
+    if (custom?.auto) void sync();
+    const timer = setInterval(() => now = Date.now(), 60000);
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', connectivity);
+    window.addEventListener('offline', connectivity);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('online', connectivity);
+      window.removeEventListener('offline', connectivity);
+    };
+  });
+
+  function updateTargets(assets: Asset[]) {
+    if (!custom) return saveAssets(assets);
+    custom.targets = assets.map(a => a.target);
+    save();
   }
 
   function saveAssets(assets: Asset[]) {
@@ -88,6 +178,7 @@
   }
 
   function add(trigger: HTMLButtonElement) {
+    if (custom && targets !== TARGET_TOTAL) return openPortfolio(trigger);
     if (empty) {
       openPortfolio(trigger);
       portfolioEditor.addAsset();
@@ -98,13 +189,14 @@
   }
 
   function rememberDeposit(amount: number) {
+    if (custom) return;
     portfolio.deposit = amount;
     save();
   }
 
   function applyDeposit(values: number[]) {
     if (active !== 'depositSheet') return;
-    saveAssets(portfolio.assets.map((asset, index) => ({ ...asset, value: values[index] / 100 })));
+    if (!custom) saveAssets(portfolio.assets.map((asset, index) => ({ ...asset, value: values[index] / 100 })));
     close('depositSheet');
   }
 
@@ -114,7 +206,7 @@
 
   onMount(() => {
     applyTheme(theme);
-    save();
+    if (!custom) save();
 
     const viewport = window.visualViewport;
     const root = document.documentElement;
@@ -158,25 +250,39 @@
   <AppHeader {theme} onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
     onSettings={trigger => open('settingsSheet', trigger)} />
   <PwaStatus />
+  {#if custom}
+    <div class="sync" role="status">
+      <span>{syncing ? 'Syncing…' : warning || (stale ? 'Saved data' : 'Updated')} · {new Date(custom.snapshot.updatedAt).toLocaleString(undefined, {dateStyle:'short', timeStyle:'short'})}</span>
+      {#if !token || issue}
+        <button onclick={event => settings(event.currentTarget)}>Review</button>
+      {:else}
+        <button disabled={syncing || !online} onclick={sync}>Sync now</button>
+      {/if}
+    </div>
+  {/if}
   <Welcome hidden={!empty} />
   <Portfolio assets={portfolio.assets} {symbol} {targets} onEditName={editName} onEditValue={editValue} />
   <footer class="footer">
-    <button class="primary" id="add" disabled={!empty && targets !== TARGET_TOTAL} onclick={event => add(event.currentTarget)}>
-      {empty ? 'Add asset' : 'Update'}
+    <button class="primary" id="add" disabled={syncing || (!custom && !empty && targets !== TARGET_TOTAL)} onclick={event => add(event.currentTarget)}>
+      {custom && targets !== TARGET_TOTAL ? 'Set targets' : empty ? 'Add asset' : 'Update'}
     </button>
     <div class="micro">{empty ? 'Your portfolio stays on this device' : 'Rebalance with new funds only'}</div>
   </footer>
 </main>
 
-<Settings currency={portfolio.currency} assetCount={portfolio.assets.length} dialog={dialogFor('settingsSheet')}
+<Settings custom={!!custom} onSource={settings} currency={portfolio.currency} assetCount={portfolio.assets.length} dialog={dialogFor('settingsSheet')}
   onCurrency={setCurrency} onEditPortfolio={openPortfolio} />
-<PortfolioEditor bind:this={portfolioEditor} dialog={dialogFor('setup')} onEdit={openEditor} onSave={saveAssets} />
-<Deposit bind:this={deposit} assets={portfolio.assets} {symbol} dialog={dialogFor('depositSheet')}
+<DataSource bind:this={sourceDialog} dialog={dialogFor('sourceSheet')} {source} {token} {remembered}
+  manual={manual.assets} onSave={configure} />
+<PortfolioEditor custom={!!custom} bind:this={portfolioEditor} dialog={dialogFor('setup')} onEdit={openEditor} onSave={updateTargets} />
+<Deposit custom={!!custom} cash={custom?.snapshot.cash} {stale} bind:this={deposit} assets={portfolio.assets} {symbol} dialog={dialogFor('depositSheet')}
   onRemember={rememberDeposit} onApply={applyDeposit} />
 <AssetEditor {edit} {symbol} nameDialog={dialogFor('nameSheet')} numberDialog={dialogFor('numberSheet')} />
 <p class="storage-status" id="storageStatus" role="status" hidden={!storageError}>{storageError}</p>
 
 <style>
+  .sync { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; }
+  .sync button { flex: none; color: var(--accent-text); padding: 10px 0; font-weight: 600; }
   .app {
     display: flex;
     flex-direction: column;

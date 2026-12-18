@@ -2,7 +2,9 @@
   import Dialog, { type DialogState } from './Dialog.svelte';
   import { currencySymbols, type Currency } from './portfolio';
 
-  let { currency, assetCount, dialog, onCurrency, onEditPortfolio }: {
+  let { custom, onSource, currency, assetCount, dialog, onCurrency, onEditPortfolio }: {
+    custom: boolean;
+    onSource: (trigger: HTMLElement) => void;
     currency: Currency;
     assetCount: number;
     dialog: DialogState;
@@ -20,6 +22,7 @@
   <div class="settings-body">
     <section aria-labelledby="currencyTitle">
       <h3 id="currencyTitle">Currency</h3>
+      {#if custom}<p class="helper">{currency} · From data source</p>{:else}
       <p class="helper">Choose the currency for your portfolio. Amounts stay the same.</p>
       <div class="currency-options" role="group" aria-label="Portfolio currency">
         {#each currencies as { code, name }}
@@ -29,6 +32,7 @@
           </button>
         {/each}
       </div>
+      {/if}
     </section>
     <section aria-labelledby="portfolioSettingsTitle">
       <h3 id="portfolioSettingsTitle">Portfolio</h3>
@@ -40,7 +44,7 @@
           </svg>
         </span>
         <span class="manage-copy">
-          Edit assets and targets
+          {custom ? 'Edit targets' : 'Edit assets and targets'}
           <small id="settingsAssetCount">
             {assetCount ? `${assetCount} ${assetCount === 1 ? 'asset' : 'assets'}` : 'Add your first asset'}
           </small>
@@ -49,6 +53,15 @@
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="m9 5 7 7-7 7" />
         </svg>
+      </button>
+    </section>
+    <section>
+      <h3>Data source</h3>
+      <button id="manageSource" class="manage-assets" onclick={event => onSource(event.currentTarget)}>
+        <span class="manage-copy">{custom ? 'Custom' : 'Manual'}
+          <small>{custom ? 'Manage connection' : 'Connect an external API'}</small>
+        </span>
+        <span aria-hidden="true">›</span>
       </button>
     </section>
     <p class="footnote">Your settings and portfolio are saved on this device.</p>

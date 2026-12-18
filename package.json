@@ -10,7 +10,7 @@
     "build": "vite build && node scripts/build-service-worker.mjs",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --test tests/numbers.cjs",
+    "test": "node --test tests/numbers.cjs tests/custom.cjs",
     "test:browser": "node tests/browser.cjs"
   },
   "devDependencies": {

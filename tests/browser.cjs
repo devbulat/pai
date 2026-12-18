@@ -21,9 +21,11 @@ const server = http.createServer(async (req,res) => {
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${server.address().port}/pai/`;
-  const browser = await chromium.launch({headless:true});
+  const context = await chromium.launchPersistentContext('', {headless:true, executablePath:process.env.CHROMIUM_PATH,
+    viewport:{width:390,height:844}, reducedMotion:'reduce'});
+  const browser = context.browser();
   try {
-    const context = await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+    await require('./custom-browser.cjs')(browser,url);
     const page = await context.newPage();
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(url);

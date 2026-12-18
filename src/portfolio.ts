@@ -1,4 +1,4 @@
-export type Asset = { name: string; target: number; value: number };
+export type Asset = { name: string; target: number; value: number; id?: string; quantity?: number; price?: number };
 export type Currency = 'EUR' | 'USD';
 export type Portfolio = { assets: Asset[]; deposit: number; currency: Currency };
 export type Theme = 'dark' | 'light';
@@ -15,3 +15,6 @@ const integerFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 
 export const formatAmount = (value: number) => decimalFormat.format(value);
 export const formatInteger = (value: number) => integerFormat.format(value);
 export const percent = (value: number) => `${formatAmount(value)}%`;
+
+const units = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 });
+export const formatUnits = (value: number) => value > 0 && value < 1e-8 ? '<0.00000001' : units.format(value);

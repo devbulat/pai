@@ -1,6 +1,6 @@
 <script lang="ts">
   import { sumMinor, toMinor } from './numbers';
-  import { assetColor, formatAmount, percent, TARGET_TOTAL, type Asset } from './portfolio';
+  import { assetColor, formatUnits, formatAmount, percent, TARGET_TOTAL, type Asset } from './portfolio';
 
   let { assets, symbol, targets, onEditName, onEditValue }: {
     assets: Asset[];
@@ -90,6 +90,10 @@
       {@const amount = symbol + formatAmount(asset.value)}
       <article class="asset">
         <div class="asset-top">
+          {#if asset.id}
+            <span class="asset-name"><span class="dot" style:background={assetColor(index)}></span><span>{name}</span></span>
+            <span class="value-amount">{amount}</span>
+          {:else}
           <button class="asset-name" data-name-index={index} aria-label={'Edit name of ' + name}
             onclick={event => onEditName(index, event.currentTarget)}>
             <span class="dot" style:background={assetColor(index)}></span><span>{name}</span>
@@ -102,7 +106,14 @@
             </svg>
             <span class="value-amount">{amount}</span>
           </button>
+          {/if}
         </div>
+        {#if asset.quantity !== undefined || asset.price !== undefined}
+          <div class="units">
+            {#if asset.quantity !== undefined}{formatUnits(asset.quantity)}{asset.price ? ' × ' : ' units'}{/if}
+            {#if asset.price}{symbol}{formatUnits(asset.price)}{/if}
+          </div>
+        {/if}
         <div class="asset-bottom">
           <span><b>{percent(weights[index])}</b> / {percent(asset.target)}</span>
           <span class={`delta ${delta}`} title="Actual weight minus target weight"
@@ -120,6 +131,7 @@
 </section>
 
 <style>
+  .units { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
   .summary {
     display: flex;
     flex: none;
@@ -137,9 +149,11 @@
   .label { font-size: 14px; }
   .sub, .asset-bottom, .port-head span { font-size: 13px; }
 
+  .summary > div:first-child { flex: 1; min-width: 0; container-type: inline-size; }
   .total {
     margin: 4px 0 9px;
     font: 740 34px/1.1 var(--heading-font);
+    font-size: clamp(19px, 17cqi, 34px);
     font-variant-numeric: tabular-nums;
     letter-spacing: -1.3px;
     overflow-wrap: anywhere;
@@ -222,6 +236,7 @@
     height: 38px;
     padding: 4px 0;
     font: 700 20px/1.4 var(--heading-font);
+    font-size: clamp(19px, 17cqi, 34px);
     font-variant-numeric: tabular-nums;
     letter-spacing: -.45px;
     transition: color .16s;
@@ -247,6 +262,11 @@
   .bar { position: relative; margin-top: 8px; background: var(--track); }
   .bar i, .bar em { position: absolute; }
   .bar em { top: -3px; width: 2px; height: 10px; border-radius: 1px; background: var(--muted); }
+
+  @media (max-width: 380px) {
+    .summary { padding-inline: 13px; gap: 10px; }
+    .donut { width: 84px; height: 84px; }
+  }
 
   @media (max-height: 680px) {
     .summary { padding: 12px; margin-bottom: 13px; }

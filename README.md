@@ -55,3 +55,7 @@ On Linux, Playwright may require system libraries. Use `npx playwright install -
 For a public repository named `pai`, GitHub Pages provides `https://<owner>.github.io/pai/` with HTTPS. Select **GitHub Actions** under **Settings → Pages → Build and deployment → Source**. The [Pages workflow](.github/workflows/pages.yml) runs the checks, builds `dist` and deploys it from `main`.
 
 If the repository uses a different name, set `base` in `vite.config.ts` and the test server path in `tests/browser.cjs` to the new path. After the first deployment, check installation and offline reload at the public URL.
+
+## Custom data source
+
+Connect a read-only external portfolio via [Pai Portfolio API v1](docs/custom-api.md). Manual remains the default. No broker adapter is bundled.
