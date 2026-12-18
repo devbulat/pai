@@ -55,3 +55,13 @@ test('manual storage survives custom save, invalid cache and disconnect', () => 
   assert.deepEqual([...db],[['pai-v1','original']]);
   delete global.localStorage;
 });
+
+test('gateway hints show only known codes and suppress untrusted details', async t => {
+  const {fetchPortfolio} = require('../src/custom.ts');
+  for (const [code, expected] of [['POSITIONS_HTTP_403', /portfolio read permission.*POSITIONS_HTTP_403/],
+    ['ACCOUNT_HTTP_401', /credentials.*ACCOUNT_HTTP_401/], ['private detail', /^Error: Source unavailable \(502\)\.$/]]) {
+    const stub = t.mock.method(globalThis, 'fetch', async () => Response.json({code,message:'private detail'},{status:502}));
+    await assert.rejects(fetchPortfolio(source.endpoint,'test'),expected);
+    stub.mock.restore();
+  }
+});

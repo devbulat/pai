@@ -71,6 +71,22 @@ export function refresh(source: Source, next: Snapshot): Source | null {
   return { ...source, retained, snapshot: { ...next, assets }, synced: Date.now() };
 }
 
+// External sources are untrusted. Never display arbitrary upstream error messages.
+const gatewayErrors = new Map([
+  ['ACCOUNT_HTTP_403', 'Check account read permission and IP restrictions.'],
+  ['POSITIONS_HTTP_403', 'Check portfolio read permission and IP restrictions.'],
+  ['ACCOUNT_HTTP_401', 'Check broker credentials and demo/live mode.'],
+  ['POSITIONS_HTTP_401', 'Check broker credentials and demo/live mode.'],
+  ['UNSUPPORTED_CURRENCY', 'Only EUR and USD accounts are supported.'],
+  ['TOO_MANY_ASSETS', 'Maximum 20 positions.'],
+  ['BROKER_TIMEOUT', 'Broker timed out. Try again later.'],
+  ['BROKER_CONNECTION', 'Adapter could not reach the broker.'],
+  ['RATE_LIMIT_BINDING', 'Check the adapter rate limit binding.'],
+  ...['INVALID_OBJECT','INVALID_AMOUNT','INVALID_LABEL','INVALID_POSITION_LIST',
+    'CURRENCY_MISMATCH','DUPLICATE_LISTING','POSITIONS_INVALID_JSON','ACCOUNT_INVALID_JSON']
+    .map(code => [code, 'Invalid portfolio response.'] as const)
+]);
+
 export async function fetchPortfolio(endpoint: string, token: string) {
   const url = endpointUrl(endpoint);
   if (!/^[\x21-\x7e]+$/.test(token)) throw Error('Enter a valid adapter token.');
@@ -84,6 +100,16 @@ export async function fetchPortfolio(endpoint: string, token: string) {
     }).catch(() => { throw Error('Cannot reach source. Check connection and CORS.'); });
     if ([401, 403].includes(response.status)) throw Error('Access denied. Check your adapter token.');
     if (response.status === 429) throw Error('Rate limit reached. Try again later.');
+    if (response.status === 502) {
+      const body = await response.json().catch(() => null);
+      const code = body?.code;
+      if (typeof code === 'string') {
+        const hint = gatewayErrors.get(code);
+        if (hint) throw Error(hint + ' (' + code + ')');
+        if (/^(ACCOUNT|POSITIONS)_HTTP_[1-5][0-9]{2}$/.test(code))
+          throw Error('Broker request failed (' + code + ').');
+      }
+    }
     if (!response.ok) throw Error('Source unavailable (' + response.status + ').');
     return parseSnapshot(await response.json().catch(() => { throw Error('Invalid JSON response.'); }));
   } finally { clearTimeout(timer); }
