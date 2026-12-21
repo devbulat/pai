@@ -1,6 +1,53 @@
+<img src="public/icons/icon.svg" width="80" height="80" alt="Pai logo">
+
 # Pai — portfolio allocation calculator
 
 Pai is a local-first portfolio calculator built with Svelte and Vite. It plans purchases that bring your portfolio closer to its target weights using new funds.
+
+## Portfolio data sources
+
+**Manual** is the default. Enter your holdings and target weights on this device. After buying through your broker, choose **Update portfolio** to record the purchases.
+
+**Custom** reads a snapshot from your own HTTPS adapter. Open **Settings → Data source → Custom**, enter the endpoint and a read-only adapter token, then select **Test connection**. Review the positions, match any existing targets and select **Save**. Set the target weights in Pai to a total of 100%.
+
+With auto-sync enabled, Pai refreshes on launch when a token is available. The last snapshot stays available offline. The purchase plan shows estimated units when a price is available. **Done** closes the plan. The next sync picks up actual purchases. You can return to Manual at any time.
+
+### Adapter contract
+
+Pai sends `GET /v1/portfolio` with `Authorization: Bearer <adapter-token>`. Allow CORS preflight and GET from the Pai origin, including the Authorization header. Return JSON in the following format with a fresh ISO 8601 timestamp.
+
+```json
+{
+  "version": 1,
+  "currency": "EUR",
+  "updatedAt": "2026-06-15T10:30:00Z",
+  "cash": 1000,
+  "assets": [
+    { "id": "fund-1", "ticker": "FUND", "value": 7000, "quantity": 50, "price": 140 }
+  ]
+}
+```
+
+Return the complete list of up to 20 positions. Each needs a stable unique `id`, a `ticker` and a nonnegative `value`. All amounts use the portfolio currency (EUR or USD). Optional `cash` prefills the deposit. Optional `quantity` and `price` describe the holding. An empty list cannot replace a saved portfolio. See the [full Pai Portfolio API v1 contract](docs/custom-api.md).
+
+### Example source · Trading 212
+
+A personal adapter can read the [Trading 212 API](https://docs.trading212.com/) and map each position to a Pai asset. This server-side example assumes the wallet uses the portfolio currency.
+
+```js
+function toAsset({ instrument, quantity, currentPrice, walletImpact }) {
+  return {
+    id: instrument.ticker,
+    ticker: instrument.ticker,
+    value: walletImpact.currentValue,
+    quantity,
+    ...(instrument.currency === walletImpact.currency && currentPrice > 0
+      ? { price: currentPrice } : {})
+  };
+}
+```
+
+Keep broker keys on the server. Enter only the adapter token in Pai. Remembering it stores it unencrypted on this origin. Check the [broker’s API terms](https://www.trading212.com/legal-documentation/API-Terms_EN.pdf) before use or distribution.
 
 ## Run locally
 
@@ -55,7 +102,3 @@ On Linux, Playwright may require system libraries. Use `npx playwright install -
 For a public repository named `pai`, GitHub Pages provides `https://<owner>.github.io/pai/` with HTTPS. Select **GitHub Actions** under **Settings → Pages → Build and deployment → Source**. The [Pages workflow](.github/workflows/pages.yml) runs the checks, builds `dist` and deploys it from `main`.
 
 If the repository uses a different name, set `base` in `vite.config.ts` and the test server path in `tests/browser.cjs` to the new path. After the first deployment, check installation and offline reload at the public URL.
-
-## Custom data source
-
-Connect a read-only external portfolio via [Pai Portfolio API v1](docs/custom-api.md). Manual remains the default. No broker adapter is bundled.
