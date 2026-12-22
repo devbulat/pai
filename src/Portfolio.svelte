@@ -111,7 +111,7 @@
         {#if asset.quantity !== undefined || asset.price !== undefined}
           <div class="units">
             {#if asset.quantity !== undefined}{formatUnits(asset.quantity)}{asset.price ? ' × ' : ' units'}{/if}
-            {#if asset.price}{symbol}{formatUnits(asset.price)}{/if}
+            {#if asset.price}{asset.estimated ? '≈ ' : ''}{symbol}{formatUnits(asset.price)}{/if}
           </div>
         {/if}
         <div class="asset-bottom">

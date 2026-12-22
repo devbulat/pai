@@ -14,7 +14,7 @@
   import { applyTheme, loadPortfolio, savePortfolio } from './storage';
 
   import DataSource from './DataSource.svelte';
-  import { fetchPortfolio, loadSource, loadToken, positions, refresh, storeSource, type Source } from './custom';
+  import { availableCash, canDisplay, displayCurrency, fetchPortfolio, loadSource, loadToken, positions, refresh, storeSource, type Source } from './custom';
 
   type Screen = 'sourceSheet' | 'settingsSheet' | 'setup' | 'depositSheet' | 'nameSheet' | 'numberSheet';
 
@@ -28,9 +28,15 @@
   let issue = $state('');
   let sourceDialog: ReturnType<typeof DataSource>;
   const custom = $derived(source?.enabled ? source : undefined);
+  const cash = $derived(custom ? availableCash(custom) : undefined);
+  const unavailable = $derived.by(() => {
+    if (!custom) return;
+    const other = custom.snapshot.currency === 'USD' ? 'EUR' : 'USD';
+    return canDisplay(custom.snapshot, other) ? undefined : other;
+  });
   const portfolio = $derived(custom ? {
-    currency: custom.snapshot.currency,
-    deposit: custom.snapshot.cash ?? 0,
+    currency: displayCurrency(custom),
+    deposit: cash ?? custom.deposits?.[displayCurrency(custom)] ?? 0,
     assets: positions(custom)
   } : manual);
   let theme = $state<Theme>(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
@@ -129,7 +135,10 @@
   }
 
   function setCurrency(currency: Currency) {
-    portfolio.currency = currency;
+    if (custom) {
+      if (!canDisplay(custom.snapshot, currency)) return;
+      custom.displayCurrency = currency;
+    } else manual.currency = currency;
     save();
   }
 
@@ -189,8 +198,9 @@
   }
 
   function rememberDeposit(amount: number) {
-    if (custom) return;
-    portfolio.deposit = amount;
+    if (custom) {
+      custom.deposits = { ...custom.deposits, [portfolio.currency]: amount };
+    } else manual.deposit = amount;
     save();
   }
 
@@ -260,6 +270,9 @@
       {/if}
     </div>
   {/if}
+  {#if custom && custom.displayCurrency && custom.displayCurrency !== portfolio.currency}
+    <div class="micro" role="status">{custom.displayCurrency} quotes incomplete. Showing {portfolio.currency}.</div>
+  {/if}
   <Welcome hidden={!empty} />
   <Portfolio assets={portfolio.assets} {symbol} {targets} onEditName={editName} onEditValue={editValue} />
   <footer class="footer">
@@ -270,12 +283,12 @@
   </footer>
 </main>
 
-<Settings custom={!!custom} onSource={settings} currency={portfolio.currency} assetCount={portfolio.assets.length} dialog={dialogFor('settingsSheet')}
+<Settings {unavailable} custom={!!custom} accountCurrency={custom?.snapshot.currency} onSource={settings} currency={portfolio.currency} assetCount={portfolio.assets.length} dialog={dialogFor('settingsSheet')}
   onCurrency={setCurrency} onEditPortfolio={openPortfolio} />
 <DataSource bind:this={sourceDialog} dialog={dialogFor('sourceSheet')} {source} {token} {remembered}
   manual={manual.assets} onSave={configure} />
 <PortfolioEditor custom={!!custom} bind:this={portfolioEditor} dialog={dialogFor('setup')} onEdit={openEditor} onSave={updateTargets} />
-<Deposit custom={!!custom} cash={custom?.snapshot.cash} {stale} bind:this={deposit} assets={portfolio.assets} {symbol} dialog={dialogFor('depositSheet')}
+<Deposit custom={!!custom} {cash} {stale} bind:this={deposit} assets={portfolio.assets} {symbol} dialog={dialogFor('depositSheet')}
   onRemember={rememberDeposit} onApply={applyDeposit} />
 <AssetEditor {edit} {symbol} nameDialog={dialogFor('nameSheet')} numberDialog={dialogFor('numberSheet')} />
 <p class="storage-status" id="storageStatus" role="status" hidden={!storageError}>{storageError}</p>

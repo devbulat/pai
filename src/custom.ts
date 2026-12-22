@@ -1,7 +1,7 @@
 import { decimal, MAX_AMOUNT } from './numbers.ts';
 import { MAX_ASSETS, type Asset, type Currency } from './portfolio.ts';
 
-export type Position = { id: string; ticker: string; name?: string; quantity?: number; price?: number; value: number };
+export type Position = { id: string; ticker: string; name?: string; quantity?: number; price?: number; priceCurrency?: Currency; value: number };
 export type Snapshot = { version: 1; updatedAt: string; currency: Currency; cash?: number; assets: Position[] };
 export type Source = {
   enabled: boolean;
@@ -10,6 +10,8 @@ export type Source = {
   snapshot: Snapshot;
   targets: number[];
   synced: number;
+  displayCurrency?: Currency;
+  deposits?: Partial<Record<Currency, number>>;
   retained?: string[];
 };
 
@@ -38,21 +40,63 @@ export function parseSnapshot(input: unknown): Snapshot {
   if (!Array.isArray(assets) || assets.length > MAX_ASSETS) throw Error('Expected up to 20 assets.');
   const ids = new Set<string>();
   const positions = assets.map(item => {
-    const { id, ticker, name, quantity, price, value } = item ?? {};
+    const { id, ticker, name, quantity, price, priceCurrency, value } = item ?? {};
     if (!label(id) || ids.has(id) || !label(ticker) || ticker.length > 32 ||
         (name !== undefined && !label(name)) || !validNumber(value) ||
         (quantity !== undefined && !validNumber(quantity)) ||
+        (priceCurrency !== undefined && (price === undefined || !['EUR','USD'].includes(priceCurrency))) ||
         (price !== undefined && (!validNumber(price) || price < 1e-12)))
       throw Error('Invalid position or duplicate ID.');
     ids.add(id);
-    return { id, ticker, name, quantity, price, value: decimal(value) };
+    return { id, ticker, name, quantity, price, priceCurrency, value: decimal(value) };
   });
   return { version: 1, currency, updatedAt, cash: cash === undefined ? undefined : decimal(cash), assets: positions };
 }
 
+// Multiply decimal quantities and quotes before rounding once to cents.
+function marketValue(quantity: number, price: number) {
+  const parts = (n: number) => {
+    const [digits, exponent = '0'] = String(n).split('e');
+    const fraction = digits.split('.')[1] ?? '';
+    return { units: BigInt(digits.replace('.', '')), scale: fraction.length - Number(exponent) };
+  };
+  const q = parts(quantity), p = parts(price);
+  const divisor = 10n ** BigInt(q.scale + p.scale);
+  return Number((q.units * p.units * 100n + divisor / 2n) / divisor) / 100;
+}
+
+function quotedValue(p: Position, code: Currency) {
+  if (p.quantity === 0 && p.value === 0) return 0;
+  if (p.priceCurrency !== code || !p.price || !p.quantity) return;
+  const amount = marketValue(p.quantity, p.price);
+  if (amount <= MAX_AMOUNT) return amount;
+}
+
+export function canDisplay(snapshot: Snapshot, code: Currency) {
+  return code === snapshot.currency || (snapshot.assets.some(p => p.quantity && p.priceCurrency === code) &&
+    snapshot.assets.every(p => quotedValue(p, code) !== undefined));
+}
+
+export function displayCurrency(source: Source) {
+  const { snapshot, displayCurrency: preferred } = source;
+  return preferred && canDisplay(snapshot, preferred) ? preferred : snapshot.currency;
+}
+
 export function positions(source: Source): Asset[] {
-  return source.snapshot.assets.map(({ id, ticker, quantity, price, value }, i) =>
-    ({ id, name: ticker, quantity, price, value, target: source.targets[i] }));
+  const currency = displayCurrency(source);
+  return source.snapshot.assets.map((p, i) => {
+    const { id, ticker, quantity } = p;
+    const account = currency === source.snapshot.currency;
+    const value = account ? p.value : quotedValue(p, currency)!;
+    const direct = (p.priceCurrency ?? source.snapshot.currency) === currency;
+    const estimated = !direct && !!quantity && value > 0;
+    const price = direct ? p.price : estimated ? value / quantity! : undefined;
+    return { id, name: ticker, quantity, price, estimated, value, target: source.targets[i] };
+  });
+}
+
+export function availableCash(source: Source) {
+  return displayCurrency(source) === source.snapshot.currency ? source.snapshot.cash : undefined;
 }
 
 // A routine refresh can update prices but cannot change the portfolio's membership.
@@ -94,7 +138,7 @@ export async function fetchPortfolio(endpoint: string, token: string) {
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
     const response = await fetch(url, {
-      headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/json, application/vnd.pai.price-currency+json' },
       cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
       signal: controller.signal
     }).catch(() => { throw Error('Cannot reach source. Check connection and CORS.'); });
@@ -127,7 +171,14 @@ export function loadSource(): Source | undefined {
       !data.targets.every(t => validNumber(t) && t <= 100) || !Number.isFinite(data.synced)) return;
     const retained = snapshot.assets.filter(p => p.value === 0 && p.quantity === 0 &&
       Array.isArray(data.retained) && data.retained.includes(p.id)).map(p => p.id);
-    return { snapshot, retained, endpoint: endpointUrl(data.endpoint), enabled: data.enabled === true,
+    const deposits: Source['deposits'] = {};
+    for (const code of ['EUR','USD'] as const) {
+      const amount = data.deposits?.[code];
+      if (validNumber(amount)) deposits[code] = decimal(amount);
+    }
+    const displayCurrency = data.displayCurrency === 'EUR' || data.displayCurrency === 'USD'
+      ? data.displayCurrency : undefined;
+    return { snapshot, retained, displayCurrency, deposits, endpoint: endpointUrl(data.endpoint), enabled: data.enabled === true,
       auto: data.auto === true, synced: data.synced, targets: data.targets };
   } catch { return; }
 }

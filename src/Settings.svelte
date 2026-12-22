@@ -2,8 +2,10 @@
   import Dialog, { type DialogState } from './Dialog.svelte';
   import { currencySymbols, type Currency } from './portfolio';
 
-  let { custom, onSource, currency, assetCount, dialog, onCurrency, onEditPortfolio }: {
+  let { accountCurrency, unavailable, custom, onSource, currency, assetCount, dialog, onCurrency, onEditPortfolio }: {
     custom: boolean;
+    unavailable?: Currency;
+    accountCurrency?: Currency;
     onSource: (trigger: HTMLElement) => void;
     currency: Currency;
     assetCount: number;
@@ -22,17 +24,23 @@
   <div class="settings-body">
     <section aria-labelledby="currencyTitle">
       <h3 id="currencyTitle">Currency</h3>
-      {#if custom}<p class="helper">{currency} · From data source</p>{:else}
-      <p class="helper">Choose the currency for your portfolio. Amounts stay the same.</p>
+      <p class="helper">
+        {#if unavailable}
+          {unavailable} requires a price in {unavailable} and a quantity for every open position. Try syncing again.
+        {:else if custom}
+          {accountCurrency} account · {currency === accountCurrency ? 'Using account values.' : 'Using trading prices. Enter deposits manually.'}
+        {:else}
+          Choose the currency for your portfolio. Amounts stay the same.
+        {/if}
+      </p>
       <div class="currency-options" role="group" aria-label="Portfolio currency">
         {#each currencies as { code, name }}
-          <button type="button" data-currency={code} aria-pressed={currency === code} onclick={() => onCurrency(code)}>
+          <button type="button" data-currency={code} disabled={code === unavailable} aria-pressed={currency === code} onclick={() => onCurrency(code)}>
             <span class="currency-symbol">{currencySymbols[code]}</span>
             <span>{name}<small>{code}</small></span>
           </button>
         {/each}
       </div>
-      {/if}
     </section>
     <section aria-labelledby="portfolioSettingsTitle">
       <h3 id="portfolioSettingsTitle">Portfolio</h3>
@@ -98,6 +106,7 @@
     box-shadow: inset 0 0 0 1px var(--action);
   }
 
+  .currency-options button:disabled { opacity: .5; cursor: not-allowed; }
   .currency-options button:active { transform: scale(.98); }
   .currency-options button[aria-pressed="true"] .currency-symbol { transform: scale(1.08); }
   .currency-symbol { font: 700 28px/1.4 var(--heading-font); color: var(--accent-text); transition: transform .24s ease; }

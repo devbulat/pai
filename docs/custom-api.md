@@ -14,7 +14,7 @@ Custom slot. Switching to Manual pauses sync and preserves the slot. Disconnect 
 ```http
 GET /v1/portfolio
 Authorization: Bearer <adapter-token>
-Accept: application/json
+Accept: application/json, application/vnd.pai.price-currency+json
 ```
 
 Allow unauthenticated CORS preflight OPTIONS from the Pai origin, e.g. https://devbulat.github.io.
@@ -37,7 +37,7 @@ Return 401 or 403 for invalid credentials and 429 for rate limiting. The client 
 }
 ```
 
-- Use EUR or USD for all amounts including unit prices. Omit price if conversion is unavailable.
+- Use EUR or USD for cash and position values. Prices default to this same currency.
   Supply a fresh ISO 8601 snapshot timestamp with timezone. Cash is optional and excluded from weights.
 - Return up to 20 positions with unique stable string IDs, ticker (up to 32 characters) and
   nonnegative market value. Optional fields include name, quantity and positive price.
@@ -46,6 +46,25 @@ Return 401 or 403 for invalid credentials and 429 for rate limiting. The client 
 - Always return the complete portfolio. Automatic refresh matches by ID. To review membership
   changes, choose Review → Test connection. Keep absent investments at zero or explicitly remove
   them. An empty response never clears saved positions. Disconnect to start over.
+
+## Native quotes
+
+Pai advertises support with the additional Accept media type `application/vnd.pai.price-currency+json`.
+The endpoint and response version stay unchanged. Only send a foreign price to clients
+advertising support. Otherwise omit the foreign price. Always keep value and cash in
+the account currency. Never label an unconverted amount with another currency.
+
+For a USD account a position may contain:
+
+```json
+{"id":"a","ticker":"FUND","quantity":50,"price":140,"priceCurrency":"EUR","value":8050}
+```
+
+The account value is $8,050 and the EUR value is €7,000. The account unit price is
+approximately $161. The alternative currency requires valid prices and quantities
+for all open positions. Closed zero-value positions contribute zero. Pai rounds each
+quantity × price product to cents. It stores the preferred currency and manually
+entered deposit amounts separately from the original snapshot.
 
 ## Local state and privacy
 

@@ -1,4 +1,4 @@
-export type Asset = { name: string; target: number; value: number; id?: string; quantity?: number; price?: number };
+export type Asset = { name: string; target: number; value: number; id?: string; quantity?: number; estimated?: boolean; price?: number };
 export type Currency = 'EUR' | 'USD';
 export type Portfolio = { assets: Asset[]; deposit: number; currency: Currency };
 export type Theme = 'dark' | 'light';

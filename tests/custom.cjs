@@ -65,3 +65,31 @@ test('gateway hints show only known codes and suppress untrusted details', async
     stub.mock.restore();
   }
 });
+
+test('native prices, wallet values and cash stay in their own currencies', () => {
+  const {canDisplay, displayCurrency, availableCash} = require('../src/custom.ts');
+  const snapshot = parseSnapshot({...sample,currency:'USD',cash:500,assets:[
+    {...a,quantity:50,value:8050,price:140,priceCurrency:'EUR'},
+    {...b,quantity:100,value:2300,price:20,priceCurrency:'EUR'}
+  ]});
+  const usd = {...source,snapshot};
+  const eur = {...usd,displayCurrency:'EUR'};
+  assert.deepEqual(positions(usd).map(p=>[p.price,p.value]),[[161,8050],[23,2300]]);
+  assert.deepEqual(positions(eur).map(p=>[p.price,p.value]),[[140,7000],[20,2000]]);
+  assert.equal(availableCash(usd),500);
+  assert.equal(availableCash(eur),undefined);
+  assert.equal(displayCurrency(eur),'EUR');
+  const mixed = {...snapshot,assets:[snapshot.assets[0],b]};
+  assert.equal(canDisplay(mixed,'EUR'),false);
+  assert.equal(displayCurrency({...eur,snapshot:mixed}),'USD');
+  assert.throws(()=>parseSnapshot({...sample,assets:[{...a,priceCurrency:'GBP'}]}));
+  assert.throws(()=>parseSnapshot({...sample,assets:[{...b,priceCurrency:'USD'}]}));
+});
+
+test('multiply decimal quotes before rounding once, including half cents',()=>{
+  const snapshot = parseSnapshot({...sample,currency:'USD',assets:[
+    {...a,quantity:0.29,price:0.5,priceCurrency:'EUR'},
+    {...b,quantity:1e-7,price:100000,priceCurrency:'EUR'}
+  ]});
+  assert.deepEqual(positions({...source,snapshot,displayCurrency:'EUR'}).map(p=>p.value),[0.15,0.01]);
+});

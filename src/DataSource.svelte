@@ -84,6 +84,7 @@
         targets.push(existing.find(a => a.id === p.id)!.target);
       }
       onSave({ enabled: true, endpoint: endpointUrl(endpoint), auto, synced: Date.now(),
+        displayCurrency: same?.displayCurrency, deposits: same?.deposits,
         snapshot: { ...preview, assets }, targets, retained: keep }, credential, remember);
     } else if (same) {
       onSave({ ...same, enabled: true, auto }, credential, remember);

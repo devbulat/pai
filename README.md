@@ -12,6 +12,12 @@ Pai is a local-first portfolio calculator built with Svelte and Vite. It plans p
 
 With auto-sync enabled, Pai refreshes on launch when a token is available. The last snapshot stays available offline. The purchase plan shows estimated units when a price is available. **Done** closes the plan. The next sync picks up actual purchases. You can return to Manual at any time.
 
+### Currency in Custom mode
+
+Choose **Settings → Currency** after syncing. For example, if your account uses USD and every holding trades in EUR, select EUR to value each position at quantity × EUR price. Pai can switch offline using the last snapshot. USD uses the broker's position values. A unit price marked ≈ is derived from position value divided by quantity.
+
+Cash only prefills the deposit in the account currency. Otherwise Pai remembers the last amount entered for each currency on this device. If any open holding lacks the required quote or quantity, Pai uses the account currency and explains why. No external exchange rate is applied.
+
 ### Adapter contract
 
 Pai sends `GET /v1/portfolio` with `Authorization: Bearer <adapter-token>`. Allow CORS preflight and GET from the Pai origin, including the Authorization header. Return JSON in the following format with a fresh ISO 8601 timestamp.
@@ -28,26 +34,27 @@ Pai sends `GET /v1/portfolio` with `Authorization: Bearer <adapter-token>`. Allo
 }
 ```
 
-Return the complete list of up to 20 positions. Each needs a stable unique `id`, a `ticker` and a nonnegative `value`. All amounts use the portfolio currency (EUR or USD). Optional `cash` prefills the deposit. Optional `quantity` and `price` describe the holding. An empty list cannot replace a saved portfolio. See the [full Pai Portfolio API v1 contract](docs/custom-api.md).
+Return the complete list of up to 20 positions. Each needs a stable unique `id`, a `ticker` and a nonnegative `value`. Cash and position values use the account currency (EUR or USD). An optional `priceCurrency` identifies a quote in the other currency. Optional `cash` prefills the deposit. Optional `quantity` and `price` describe the holding. An empty list cannot replace a saved portfolio. See the [full Pai Portfolio API v1 contract](docs/custom-api.md).
 
 ### Example source · Trading 212
 
 A personal adapter can read the [Trading 212 API](https://docs.trading212.com/) and map each position to a Pai asset. This server-side example assumes the wallet uses the portfolio currency.
 
 ```js
-function toAsset({ instrument, quantity, currentPrice, walletImpact }) {
+function toAsset({ instrument, quantity, currentPrice, walletImpact }, nativeQuotes = false) {
   return {
     id: instrument.ticker,
     ticker: instrument.ticker,
     value: walletImpact.currentValue,
     quantity,
-    ...(instrument.currency === walletImpact.currency && currentPrice > 0
-      ? { price: currentPrice } : {})
+    ...(currentPrice > 0 && ['EUR', 'USD'].includes(instrument.currency)
+      && (nativeQuotes || instrument.currency === walletImpact.currency)
+      ? { price: currentPrice, priceCurrency: instrument.currency } : {})
   };
 }
 ```
 
-Keep broker keys on the server. Enter only the adapter token in Pai. Remembering it stores it unencrypted on this origin. Check the [broker’s API terms](https://www.trading212.com/legal-documentation/API-Terms_EN.pdf) before use or distribution.
+Enable `nativeQuotes` only for clients advertising the [currency extension](docs/custom-api.md#native-quotes). Keep broker keys on the server. Enter only the adapter token in Pai. Remembering it stores it unencrypted on this origin. Check the [broker’s API terms](https://www.trading212.com/legal-documentation/API-Terms_EN.pdf) before use or distribution.
 
 ## Run locally
 
@@ -77,7 +84,7 @@ Open the Vite URL ending in `/pai/`. To try the production PWA locally, run `npm
 - Numeric inputs accept at most two decimals, including pasted amounts such as `1,234.56` and `1 234,56`. Values already in storage are rounded on load.
 - Select Update on the home screen, enter an amount and select Continue to see which assets to buy through your broker. Assets with zero suggested purchases are omitted. Go Back to adjust the amount or select Update portfolio to record the purchases in Pai. Closing either step keeps existing asset values and remembers the entered deposit. A zero deposit cannot advance, and purchases that exceed the per-asset value limit cannot be recorded.
 - Editing the portfolio uses a draft. A nonempty portfolio needs targets totaling 100%, and can have up to 20 assets. Removing every asset returns to the welcome screen.
-- Switching EUR and USD changes labels and presets while keeping numerical values. Existing portfolios without a currency default to EUR.
+- In Manual mode, switching EUR and USD changes labels and presets while keeping numerical values. Existing portfolios without a currency default to EUR.
 
 ## Storage and offline use
 
